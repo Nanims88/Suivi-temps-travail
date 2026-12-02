@@ -427,7 +427,8 @@ let vueCourante = 'alertes';
 let ficheOuverte = null;
 
 // Choix d'affichage conservés d'une vue à l'autre pendant la session.
-const UI = { rech:'', type:'', statut:'', etat:'_attente', alerte:null, periode:'12mois', debut:null, fin:null };
+const UI = { rech:'', type:'', statut:'', etat:'_attente', alerte:null, periode:'12mois', debut:null, fin:null,
+  rechTarif:'', triTarifCol:'date_application', triTarifSens:'desc' };
 
 // Supabase plafonne une lecture à 1000 lignes. On pagine pour tout récupérer.
 async function tout(table, tri, croissant = true){
@@ -910,7 +911,9 @@ function vueActions(){
     <div class="bloc-titre">
       <h2>Tarifs par état</h2>
       <span class="compte" id="compte-etat"></span>
-      <span style="flex:1"></span>
+    </div>
+    <div class="filtres">
+      <input type="search" id="f-rech-tarif" value="${esc(UI.rechTarif)}" placeholder="Rechercher un fournisseur">
       <select id="f-etat" style="padding:8px 10px;border:1px solid var(--trait);border-radius:3px">
         <option value="_attente" ${UI.etat==='_attente'?'selected':''}>Tous les états en attente</option>
         ${ETATS.map(e => `<option value="${esc(e)}" ${UI.etat===e?'selected':''}>${esc(e)}</option>`).join('')}
@@ -936,18 +939,45 @@ function vueActions(){
       </tr>`).join('')}</tbody></table>`
       : `<div class="vide">Aucune note en attente.</div>`}`;
 
+  // Colonnes triables de la table « Tarifs par état ». 'defaut' donne le sens
+  // pris la première fois qu'on clique sur la colonne (récent→ancien pour les
+  // dates, A→Z pour les textes).
+  const COLONNES_TARIF = {
+    date_application: {libelle:'Application', defaut:'desc', valeur:t => t.date_application},
+    fournisseur:      {libelle:'Fournisseur', defaut:'asc',  valeur:t => noms[t.fournisseur_id]?.raison_sociale || ''},
+    etat:             {libelle:'État',        defaut:'asc',  valeur:t => t.etat || ''},
+    maj_sap:          {libelle:'MAJ SAP',     defaut:'desc', valeur:t => t.maj_sap},
+    diffusion:        {libelle:'Diffusion',   defaut:'asc',  valeur:t => t.diffusion || ''},
+  };
+  function trierTarifs(liste){
+    const {valeur} = COLONNES_TARIF[UI.triTarifCol] || COLONNES_TARIF.date_application;
+    const sens = UI.triTarifSens === 'asc' ? 1 : -1;
+    return [...liste].sort((a,b) => {
+      const av = valeur(a), bv = valeur(b);
+      if(!av && !bv) return 0;
+      if(!av) return 1;   // valeurs manquantes toujours en bas, quel que soit le sens
+      if(!bv) return -1;
+      return sens * (typeof av === 'string' ? av.localeCompare(bv) : av - bv);
+    });
+  }
   function dessinerEtat(){
     const choix = UI.etat;
-    const sel = D.tarifs.filter(t =>
-        choix === '_attente' ? ETATS_ATTENTE.includes(t.etat)
-      : choix === '_vide'    ? !t.etat
-      : t.etat === choix)
-      .filter(t => noms[t.fournisseur_id])
-      .sort((a,b) => b.date_application.localeCompare(a.date_application));
+    const q = UI.rechTarif.toLowerCase().trim();
+    const sel = trierTarifs(D.tarifs.filter(t =>
+        (choix === '_attente' ? ETATS_ATTENTE.includes(t.etat)
+       : choix === '_vide'    ? !t.etat
+       : t.etat === choix)
+      && noms[t.fournisseur_id]
+      && (!q || noms[t.fournisseur_id].raison_sociale.toLowerCase().includes(q))));
     $('#compte-etat').textContent = sel.length + (sel.length > 1 ? ' tarifs' : ' tarif');
+    const entete = col => {
+      const actif = UI.triTarifCol === col;
+      const fleche = actif ? (UI.triTarifSens === 'asc' ? ' ▲' : ' ▼') : '';
+      return `<th data-col="${col}" style="cursor:pointer;user-select:none;white-space:nowrap">${COLONNES_TARIF[col].libelle}${fleche}</th>`;
+    };
     $('#liste-etat').innerHTML = sel.length
-      ? `<table><thead><tr><th>Application</th><th>Fournisseur</th><th>État</th>
-           <th>MAJ SAP</th><th>Diffusion</th></tr></thead><tbody>
+      ? `<table><thead><tr>${['date_application','fournisseur','etat','maj_sap','diffusion'].map(entete).join('')}
+           </tr></thead><tbody>
          ${sel.map(t => `<tr style="cursor:pointer" data-id="${noms[t.fournisseur_id].id}">
             <td>${fr(t.date_application)}</td>
             <td>${esc(noms[t.fournisseur_id].raison_sociale)}</td>
@@ -955,11 +985,19 @@ function vueActions(){
             <td>${t.maj_sap ? fr(t.maj_sap) : '-'}</td>
             <td>${esc(t.diffusion || 'non diffusé')}</td>
           </tr>`).join('')}</tbody></table>`
-      : `<div class="vide">Aucun tarif dans cet état.</div>`;
+      : `<div class="vide">Aucun tarif ne correspond à ces critères.</div>`;
     document.querySelectorAll('#liste-etat tr[data-id]').forEach(el =>
       el.addEventListener('click', () => ouvrirFiche(el.dataset.id)));
+    document.querySelectorAll('#liste-etat th[data-col]').forEach(el =>
+      el.addEventListener('click', () => {
+        const col = el.dataset.col;
+        if(UI.triTarifCol === col) UI.triTarifSens = UI.triTarifSens === 'asc' ? 'desc' : 'asc';
+        else { UI.triTarifCol = col; UI.triTarifSens = COLONNES_TARIF[col].defaut; }
+        dessinerEtat();
+      }));
   }
   $('#f-etat').addEventListener('change', () => { UI.etat = $('#f-etat').value; dessinerEtat(); });
+  $('#f-rech-tarif').addEventListener('input', () => { UI.rechTarif = $('#f-rech-tarif').value; dessinerEtat(); });
   dessinerEtat();
 
   $('#btn-note').addEventListener('click', () => formulaire({
