@@ -1,0 +1,23 @@
+name: Alerte mail — Suivi fournisseurs
+
+on:
+  schedule:
+    # 6h UTC ≈ 7h/8h en France selon l'heure d'été. Ajuster si besoin.
+    - cron: '0 6 * * *'
+  workflow_dispatch: {}
+
+jobs:
+  envoyer-alerte:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Envoyer le récapitulatif
+        env:
+          SUPABASE_URL: https://hkgmrfcyogepmclmjwnx.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERTES_DEST_EMAIL: a.texier@sicaap.com
+        run: node scripts/alertes-fournisseurs.mjs
