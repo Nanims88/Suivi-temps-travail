@@ -99,6 +99,21 @@ textarea:focus-visible,a:focus-visible{outline:2px solid var(--orange);outline-o
 .compteur.demande{border-left:4px solid var(--turquoise)}
 .compteur.saisie{border-left:4px solid #8A5D00}
 .compteur.preparer{border-left:4px solid var(--retard)}
+
+/* Sur "À surveiller", la catégorie doit sauter aux yeux avant le chiffre :
+   on garde le même balisage (nombre puis libellé) et on inverse juste
+   l'ordre visuel et le poids de chacun, pour un repérage plus rapide. */
+.compteurs-alerte .compteur{display:flex;flex-direction:column;gap:6px}
+.compteurs-alerte .compteur .l{order:1;font-size:15px;font-weight:700;color:var(--encre);line-height:1.3}
+.compteurs-alerte .compteur .n{order:2;align-self:flex-start;font-size:18px;line-height:1;
+  padding:2px 11px;border-radius:999px;background:var(--fond);color:var(--encre-doux)}
+.compteurs-alerte .compteur.retard .n{background:#FBE3DF;color:var(--retard)}
+.compteurs-alerte .compteur.surveiller .n{background:#FDF0D4;color:#8A5D00}
+.compteurs-alerte .compteur.saisie .n{background:#FDF0D4;color:#8A5D00}
+.compteurs-alerte .compteur.preparer .n{background:#FBE3DF;color:var(--retard)}
+.compteurs-alerte .compteur.diffusion .n,
+.compteurs-alerte .compteur.demande .n,
+.compteurs-alerte .compteur.actions .n{background:#E4F2EE;color:var(--abysse)}
 .delta{font-size:13px;font-weight:700}
 .delta.mieux{color:var(--abysse)}
 .delta.moins{color:var(--retard)}
@@ -726,7 +741,7 @@ function vueAlertes(){
                              : 'Aucun tarif en attente de diffusion.'}</div>`;
 
   $('#vue-alertes').innerHTML = `
-    <div class="compteurs">
+    <div class="compteurs compteurs-alerte">
       ${compteur('retard', n('retard'), 'sans tarif depuis trop longtemps', 'retard')}
       ${compteur('surveiller', n('surveiller'), 'échéances sous 30 jours', 'surveiller')}
       ${compteur('relance', n('relance') + n('relance-muette'), 'demandes en attente', 'demande')}
