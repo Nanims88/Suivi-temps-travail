@@ -181,6 +181,7 @@ section.bloc{margin-bottom:30px}
 .etiq.e-fait{background:#E4F2EE;color:var(--abysse)}
 .etiq.e-neutre{background:#EEF1F0;color:var(--encre-doux)}
 .etiq.e-afaire{background:#FBE3DF;color:var(--retard);font-weight:700}
+.etiq.e-asaisir{background:#E3EEFA;color:#0A5FA8;font-weight:700}
 .etiq.e-attente{background:#FDF0D4;color:#8A5D00}
 .etiq.e-vide{background:none;color:var(--encre-doux);border:1px dashed var(--trait)}
 
@@ -893,7 +894,7 @@ function dessinerFournisseurs(){
 const ETAT_FAMILLE = {
   'SAISI':'e-fait',
   'PAS DE MODIF':'e-neutre', 'NE PAS SAISIR':'e-neutre', 'NON TRAITE':'e-neutre',
-  'A FAIRE':'e-afaire', 'A SAISIR':'e-afaire',
+  'A FAIRE':'e-afaire', 'A SAISIR':'e-asaisir',
   'ATT FRS TARIFS':'e-attente', 'ATT BAN':'e-attente', 'EN ATT MARION':'e-attente',
 };
 const etiqEtat = e => e
@@ -2085,10 +2086,32 @@ $('#btn-deconnexion').addEventListener('click', async () => {
 document.querySelectorAll('nav button').forEach(b =>
   b.addEventListener('click', () => afficher(b.dataset.vue)));
 
+// true dès le premier démarrage réussi de la session en cours. Au-delà,
+// onAuthStateChange continue d'émettre 'SIGNED_IN' à chaque revalidation
+// du jeton en arrière-plan (ex. retour sur l'onglet du navigateur après un
+// moment), sans que ce soit une nouvelle connexion : il ne faut alors ni
+// repartir sur "À surveiller", ni perdre la fiche ouverte, ni remplacer la
+// page par un message d'erreur pour un simple raté de rafraîchissement.
+let demarre = false;
+
+// Redessine la vue affichée (ou la fiche ouverte) avec les données actuelles,
+// sans toucher à la navigation ni à la position de défilement.
+function rafraichir(){
+  if(ficheOuverte){ dessinerFiche(); return; }
+  ({alertes:vueAlertes, fournisseurs:vueFournisseurs, actions:vueActions,
+    bord:vueBord, donnees:vueDonnees}[vueCourante])();
+}
+
 async function demarrer(session){
+  $('#qui').textContent = session.user.email;
+  if(demarre){
+    try{ await charger(); rafraichir(); }
+    catch(e){ console.error('Rafraîchissement en arrière-plan impossible :', e); }
+    return;
+  }
+  demarre = true;
   $('#connexion').hidden = true;
   $('#app').hidden = false;
-  $('#qui').textContent = session.user.email;
   try{
     await charger();
     afficher('alertes');
@@ -2100,6 +2123,12 @@ async function demarrer(session){
 
 db.auth.getSession().then(({data}) => { if(data.session) demarrer(data.session); });
 db.auth.onAuthStateChange((ev, session) => {
+  if(ev === 'SIGNED_OUT'){
+    demarre = false;
+    $('#app').hidden = true;
+    $('#connexion').hidden = false;
+    return;
+  }
   if(ev === 'SIGNED_IN' && session) demarrer(session);
 });
 </script>
