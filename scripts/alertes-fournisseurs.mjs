@@ -16,8 +16,11 @@ for (const [nom, val] of Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KE
 }
 
 async function supabase(table, params = '') {
+  // Les nouvelles clés "secret" (sb_secret_...) ne sont pas des JWT : elles
+  // sont rejetées dans l'en-tête Authorization et doivent passer uniquement
+  // par apikey (contrairement à l'ancienne clé service_role).
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*${params}`, {
-    headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` },
+    headers: { apikey: SUPABASE_SERVICE_ROLE_KEY },
   });
   if (!r.ok) throw new Error(`Lecture ${table} impossible : ${r.status} ${await r.text()}`);
   return r.json();
