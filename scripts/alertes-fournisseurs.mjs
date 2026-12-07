@@ -130,6 +130,7 @@ async function main() {
     supabase('fournisseurs'),
     supabase('tarifs', '&order=date_application.asc'),
   ]);
+  console.log(`Diagnostic : ${fournisseurs.length} fournisseurs, ${tarifs.length} tarifs reçus de Supabase.`);
   const noms = Object.fromEntries(fournisseurs.map((f) => [f.id, f]));
   const tarifsParFournisseur = {};
   tarifs.forEach((t) => (tarifsParFournisseur[t.fournisseur_id] ??= []).push(t));
