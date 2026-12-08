@@ -151,21 +151,23 @@ async function main() {
   const surveiller = situations.filter((s) => s.niveau === 'surveiller').sort((a, b) => a.echeance - b.echeance);
   const circuit = circuitTarifs(tarifs, noms);
 
+  // Un <div> par fournisseur (plutôt qu'une <li>) : certains clients mail
+  // écrasent le style des listes et collent les lignes entre elles.
   const section = (titre, items, fait) => `
-    <h3 style="font-family:Georgia,serif;color:#015959;margin:22px 0 8px">${titre} (${items.length})</h3>
-    <ul style="margin:0;padding-left:20px;line-height:1.6">
-      ${items.length ? items.map(fait).join('') : '<li style="color:#5C6F6C">Rien à signaler.</li>'}
-    </ul>`;
+    <h3 style="font-family:Georgia,serif;color:#015959;margin:20px 0 6px">${titre} (${items.length})</h3>
+    ${items.length
+      ? items.map((x) => `<div style="margin:3px 0">${fait(x)}</div>`).join('')
+      : '<div style="color:#5C6F6C">Rien à signaler.</div>'}`;
 
   const html = `<div style="font-family:Calibri,Arial,sans-serif;color:#16302E;max-width:640px">
     <h2 style="font-family:Georgia,serif;color:#015959;margin-bottom:2px">Suivi fournisseurs — récapitulatif du ${AUJ().toLocaleDateString('fr-FR')}</h2>
     <p style="color:#5C6F6C;margin-top:4px">Les trois catégories suivies par alerte mail.</p>
-    ${section('🔴 Retard (sans tarif depuis trop longtemps)', retard, (s) => `<b>${s.f.raison_sociale}</b> — ${s.detail}`)}
-    ${section('🟠 Échéances sous 30 jours', surveiller, (s) => `<b>${s.f.raison_sociale}</b> — ${s.detail} (le ${fr(toIso(s.echeance))})`)}
-    ${section('🗂️ Tarifs à préparer', circuit.preparer, (t) => `<b>${t.frs.raison_sociale}</b> — applicable le ${fr(t.date_application)}`)}
-    ${section('⏳ En attente d’un tiers', circuit.tiers, (t) => `<b>${t.frs.raison_sociale}</b> — ${t.etat}`)}
-    ${section('✏️ À saisir dans SAP', circuit.saisie, (t) => `<b>${t.frs.raison_sociale}</b> — applicable le ${fr(t.date_application)}`)}
-    ${section('📣 Saisis, pas encore diffusés', circuit.diffusion, (t) => `<b>${t.frs.raison_sociale}</b> — SAP le ${fr(t.maj_sap)}, diffusion prévue le ${lundiSuivant(jour(t.maj_sap)).toLocaleDateString('fr-FR')}`)}
+    ${section('🔴 Retard', retard, (s) => `<b>${s.f.raison_sociale}</b> — ${s.detail}`)}
+    ${section('🟠 Échéances sous 30 jours', surveiller, (s) => `<b>${s.f.raison_sociale}</b> — dans ${ecart(s.echeance)} j`)}
+    ${section('🗂️ Tarifs à préparer', circuit.preparer, (t) => `<b>${t.frs.raison_sociale}</b> — le ${fr(t.date_application)}`)}
+    ${section('⏳ En attente d’un tiers', circuit.tiers, (t) => `<b>${t.frs.raison_sociale}</b>`)}
+    ${section('✏️ À saisir dans SAP', circuit.saisie, (t) => `<b>${t.frs.raison_sociale}</b> — le ${fr(t.date_application)}`)}
+    ${section('📣 Pas encore diffusés', circuit.diffusion, (t) => `<b>${t.frs.raison_sociale}</b> — diffusion le ${lundiSuivant(jour(t.maj_sap)).toLocaleDateString('fr-FR')}`)}
     <p style="color:#5C6F6C;font-size:13px;margin-top:26px">Généré automatiquement chaque matin. Catégories et fréquence réglables à la demande.</p>
   </div>`;
 
@@ -182,7 +184,5 @@ async function main() {
   if (!r.ok) throw new Error(`Envoi Resend impossible : ${r.status} ${await r.text()}`);
   console.log('Email envoyé avec succès.');
 }
-
-function toIso(d) { return d.toISOString().slice(0, 10); }
 
 main().catch((e) => { console.error(e); process.exit(1); });
