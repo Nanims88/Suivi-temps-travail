@@ -15,15 +15,24 @@ for (const [nom, val] of Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KE
   if (!val) { console.error(`Variable manquante : ${nom}`); process.exit(1); }
 }
 
+// Supabase plafonne une lecture à 1000 lignes : on pagine pour tout récupérer
+// (même logique que la fonction tout() de Fournisseurs.html).
 async function supabase(table, params = '') {
-  // Les nouvelles clés "secret" (sb_secret_...) ne sont pas des JWT : elles
-  // sont rejetées dans l'en-tête Authorization et doivent passer uniquement
-  // par apikey (contrairement à l'ancienne clé service_role).
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*${params}`, {
-    headers: { apikey: SUPABASE_SERVICE_ROLE_KEY },
-  });
-  if (!r.ok) throw new Error(`Lecture ${table} impossible : ${r.status} ${await r.text()}`);
-  return r.json();
+  const PAGE = 1000;
+  let lignes = [], depart = 0;
+  for (;;) {
+    // Les nouvelles clés "secret" (sb_secret_...) ne sont pas des JWT : elles
+    // sont rejetées dans l'en-tête Authorization et doivent passer uniquement
+    // par apikey (contrairement à l'ancienne clé service_role).
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*${params}`, {
+      headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Range: `${depart}-${depart + PAGE - 1}` },
+    });
+    if (!r.ok) throw new Error(`Lecture ${table} impossible : ${r.status} ${await r.text()}`);
+    const page = await r.json();
+    lignes = lignes.concat(page);
+    if (page.length < PAGE) return lignes;
+    depart += PAGE;
+  }
 }
 
 const AUJ = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
