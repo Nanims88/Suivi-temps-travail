@@ -15,6 +15,20 @@ for (const [nom, val] of Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KE
   if (!val) { console.error(`Variable manquante : ${nom}`); process.exit(1); }
 }
 
+const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Supabase renvoie parfois une erreur passagère ("JWT issued at future") sur
+// la traduction des nouvelles clés secret côté serveur : on retente quelques
+// fois avant d'abandonner, pour que l'envoi quotidien ne tombe pas en panne
+// pour un simple aléa.
+async function fetchAvecRetry(url, options, tentatives = 3) {
+  for (let i = 1; i <= tentatives; i++) {
+    const r = await fetch(url, options);
+    if (r.ok || i === tentatives) return r;
+    await attendre(1500 * i);
+  }
+}
+
 // Supabase plafonne une lecture à 1000 lignes : on pagine pour tout récupérer
 // (même logique que la fonction tout() de Fournisseurs.html).
 async function supabase(table, params = '') {
@@ -24,7 +38,7 @@ async function supabase(table, params = '') {
     // Les nouvelles clés "secret" (sb_secret_...) ne sont pas des JWT : elles
     // sont rejetées dans l'en-tête Authorization et doivent passer uniquement
     // par apikey (contrairement à l'ancienne clé service_role).
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*${params}`, {
+    const r = await fetchAvecRetry(`${SUPABASE_URL}/rest/v1/${table}?select=*${params}`, {
       headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Range: `${depart}-${depart + PAGE - 1}` },
     });
     if (!r.ok) throw new Error(`Lecture ${table} impossible : ${r.status} ${await r.text()}`);
