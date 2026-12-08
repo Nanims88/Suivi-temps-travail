@@ -176,12 +176,12 @@ async function main() {
   const html = `<div style="font-family:Calibri,Arial,sans-serif;color:#16302E;max-width:640px">
     <h2 style="font-family:Georgia,serif;color:#015959;margin-bottom:2px">Suivi fournisseurs — récapitulatif du ${AUJ().toLocaleDateString('fr-FR')}</h2>
     <p style="color:#5C6F6C;margin-top:4px">Les trois catégories suivies par alerte mail.</p>
-    ${section('🔴 Retard', retard, (s) => `<b>${s.f.raison_sociale}</b> — ${s.detail}`)}
-    ${section('🟠 Échéances sous 30 jours', surveiller, (s) => `<b>${s.f.raison_sociale}</b> — dans ${ecart(s.echeance)} j`)}
     ${section('🗂️ Tarifs à préparer', circuit.preparer, (t) => `<b>${t.frs.raison_sociale}</b> — le ${fr(t.date_application)}`)}
     ${section('⏳ En attente d’un tiers', circuit.tiers, (t) => `<b>${t.frs.raison_sociale}</b>`)}
     ${section('✏️ À saisir dans SAP', circuit.saisie, (t) => `<b>${t.frs.raison_sociale}</b> — le ${fr(t.date_application)}`)}
+    ${section('🟠 Échéances sous 30 jours', surveiller, (s) => `<b>${s.f.raison_sociale}</b> — dans ${ecart(s.echeance)} j`)}
     ${section('📣 Pas encore diffusés', circuit.diffusion, (t) => `<b>${t.frs.raison_sociale}</b> — diffusion le ${lundiSuivant(jour(t.maj_sap)).toLocaleDateString('fr-FR')}`)}
+    ${section('🔴 Retard', retard, (s) => `<b>${s.f.raison_sociale}</b> — ${s.detail}`)}
     <p style="color:#5C6F6C;font-size:13px;margin-top:26px">Généré automatiquement chaque matin. Catégories et fréquence réglables à la demande.</p>
   </div>`;
 
