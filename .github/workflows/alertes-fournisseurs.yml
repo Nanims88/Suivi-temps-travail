@@ -19,6 +19,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Diagnostic Supabase (temporaire)
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          echo "--- Longueur de la clé (sans l'afficher) ---"
+          echo -n "$SUPABASE_SERVICE_ROLE_KEY" | wc -c
+          echo "--- Variante 1 : apikey seul ---"
+          curl -sS -o /tmp/r1.json -w "HTTP %{http_code}\n" \
+            "https://hkgmrfcyogepmclmjwnx.supabase.co/rest/v1/fournisseurs?select=id&limit=1" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY"
+          cat /tmp/r1.json; echo
+          echo "--- Variante 2 : apikey + Authorization Bearer (même valeur) ---"
+          curl -sS -o /tmp/r2.json -w "HTTP %{http_code}\n" \
+            "https://hkgmrfcyogepmclmjwnx.supabase.co/rest/v1/fournisseurs?select=id&limit=1" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY"
+          cat /tmp/r2.json; echo
       - name: Envoyer le récapitulatif
         env:
           SUPABASE_URL: https://hkgmrfcyogepmclmjwnx.supabase.co
