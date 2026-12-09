@@ -340,11 +340,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <script>
   /* Source unique des couleurs partagées CSS/JS : window.PALETTE est repris
      ci-dessous comme variables CSS, et par le C de app-src pour les styles React. */
+  // Charte SICAAP (reprise du guide de style de l'app Réservation des salles).
   window.PALETTE = {
     abysse: "#015959", abysseClair: "#0A7472", turquoise: "#57CBBB",
-    orange: "#F8AC16", retard: "#A33327",
-    fond: "#EEF2F0", surface: "#FFFFFF",
-    encre: "#16302E", encreDoux: "#4E605D", trait: "#C3CDC9",
+    orange: "#F8AC16", retard: "#B4232F",
+    fond: "#F4F8F7", surface: "#FFFFFF",
+    encre: "#2F3E47", encreDoux: "#6C7A83", trait: "#E1E6E8",
+    brandSoft: "#E3F5F2", accentSoft: "#FFF6D1",
+    success: "#18614C", successSoft: "#E3F5EC",
+    dangerSoft: "#FFE4E6", ferme: "#ECEFF1",
   };
   (function(){
     var r = document.documentElement.style, p = window.PALETTE;
@@ -358,24 +362,51 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     r.setProperty("--encre", p.encre);
     r.setProperty("--encre-doux", p.encreDoux);
     r.setProperty("--trait", p.trait);
+    r.setProperty("--brand-soft", p.brandSoft);
+    r.setProperty("--accent-soft", p.accentSoft);
+    r.setProperty("--success", p.success);
+    r.setProperty("--success-soft", p.successSoft);
+    r.setProperty("--danger-soft", p.dangerSoft);
+    r.setProperty("--ferme", p.ferme);
   })();
 </script>
 <style>
   :root{
-    --titre:'Century Gothic','URW Gothic','Questrial','Futura','Trebuchet MS',sans-serif;
-    --corps:'Calibri','Carlito','Segoe UI',system-ui,sans-serif;
+    --titre:'Century Gothic','URW Gothic','Didact Gothic',system-ui,sans-serif;
+    --corps:'Calibri Light','Calibri','Carlito','Segoe UI',system-ui,sans-serif;
+    --radius: 12px; --radius-lg: 18px; --radius-xl: 24px;
+    --shadow: 0 4px 14px rgba(1,89,89,.08);
+    --shadow-lg: 0 14px 40px rgba(1,89,89,.12);
+    --bounce: cubic-bezier(.34,1.56,.64,1);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--fond); color: var(--encre); font-family: var(--corps); -webkit-font-smoothing: antialiased; }
+  body { background: var(--fond); color: var(--encre); font-family: var(--corps); -webkit-font-smoothing: antialiased;
+    position: relative; min-height: 100vh; }
+  body::before, body::after { content:""; position:fixed; border-radius:50%; filter:blur(90px); z-index:-1; pointer-events:none; }
+  body::before { width:460px; height:460px; top:-140px; right:-120px; background:var(--turquoise); opacity:.35; }
+  body::after { width:460px; height:460px; bottom:-160px; left:-140px; background:var(--orange); opacity:.22; }
   .disp { font-family: var(--titre); font-weight: 700; letter-spacing: -.01em; }
   .mono { font-family: "Consolas", "SF Mono", "Cascadia Mono", ui-monospace, monospace; }
   button, input, select, textarea { font-family: inherit; }
   input:focus, textarea:focus, select:focus { outline: none; }
-  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  button { transition: transform .18s var(--bounce), box-shadow .18s var(--bounce); }
+  button:hover:not(:disabled) { transform: translateY(-2px); }
+  button:active:not(:disabled) { transform: translateY(0) scale(.97); }
   .chip { transition: all .15s ease; cursor: pointer; user-select: none; }
   .chip:active { transform: scale(0.96); }
   ::-webkit-scrollbar { height: 6px; width: 6px; }
   ::-webkit-scrollbar-thumb { background: var(--trait); border-radius: 3px; }
+  @keyframes pop { from { transform: scale(.85); opacity:0; } to { transform: scale(1); opacity:1; } }
+  @keyframes rise { from { transform: translateY(24px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+  .anim-pop { animation: pop .25s var(--bounce); }
+  .anim-rise { animation: rise .32s var(--bounce); }
+  @keyframes toastRise { from { transform: translate(-50%,16px); opacity:0; } to { transform: translate(-50%,0); opacity:1; } }
+  .anim-toast { animation: toastRise .3s var(--bounce); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    button:hover:not(:disabled), button:active:not(:disabled) { transform: none; }
+  }
   .eh-grid { display:grid; grid-template-columns: 90px 1fr 1fr; gap:10px; }
   @media (max-width: 680px) {
     .eh-grid { grid-template-columns: 1fr; gap:12px; }
@@ -396,16 +427,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   @media (max-width: 980px) {
     .saisie-layout { grid-template-columns: 1fr; }
   }
-  .app-header { display:grid; grid-template-columns: 1fr auto 1fr; align-items:center; position:relative; overflow:hidden;
-    background:
-      radial-gradient(circle at 92% -30%, rgba(87,203,187,0.38), transparent 55%),
-      radial-gradient(circle at 6% 160%, rgba(248,172,22,0.22), transparent 55%),
-      linear-gradient(120deg, #013F3F 0%, #015959 48%, #0A7472 100%);
-    box-shadow: 0 2px 12px rgba(1,30,30,0.28); }
+  .app-header { display:grid; grid-template-columns: 1fr auto 1fr; align-items:center; position:sticky; top:12px; z-index:30;
+    margin: 12px 16px 0; border-radius: 999px;
+    background: rgba(255,255,255,.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--shadow-lg); border: 1px solid rgba(1,89,89,.06); }
   .app-header-tabs { justify-self:center; }
   .app-header-gear { justify-self:end; }
   @media (max-width: 680px) {
-    .app-header { grid-template-columns: 1fr; gap:10px; }
+    .app-header { grid-template-columns: 1fr; gap:10px; border-radius: var(--radius-xl); }
     .app-header-tabs, .app-header-gear { justify-self:center; }
   }
 </style>
@@ -440,10 +469,13 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 /* ======================= THEME ======================= */
 /* Couleurs partagées avec le CSS lues depuis window.PALETTE (source unique, définie dans <head>). */
 const C = {
-  bg: PALETTE.fond, panel: PALETTE.surface, panel2: "#E7EFEC",
-  border: PALETTE.trait, border2: "#A6B6B1",
-  text: PALETTE.encre, muted: PALETTE.encreDoux, faint: "#72847F", accent: PALETTE.orange,
+  bg: PALETTE.fond, panel: PALETTE.surface, panel2: "#ECF2F1",
+  border: PALETTE.trait, border2: "#C7CFD3",
+  text: PALETTE.encre, muted: PALETTE.encreDoux, faint: "#8B98A0", accent: PALETTE.orange,
   abysse: PALETTE.abysse, abysseClair: PALETTE.abysseClair, turquoise: PALETTE.turquoise, retard: PALETTE.retard,
+  brandSoft: PALETTE.brandSoft, accentSoft: PALETTE.accentSoft,
+  success: PALETTE.success, successSoft: PALETTE.successSoft, dangerSoft: PALETTE.dangerSoft, ferme: PALETTE.ferme,
+  radius: 12, radiusLg: 18, radiusXl: 24, shadow: "0 4px 14px rgba(1,89,89,.08)", shadowLg: "0 14px 40px rgba(1,89,89,.12)",
 };
 
 /* ======================= CATEGORIES ======================= */
@@ -837,7 +869,7 @@ function App() {
     cat.subs = [...cat.subs, clean];
     setCatsVersion((v) => v + 1);
     await saveCategoryOverride(cat);
-    showToast("Sous-catégorie ajoutée");
+    showToast("✨ Sous-catégorie ajoutée");
   };
   const renameSubOfCategory = async (key, oldSub, newSub) => {
     const cat = catByKey(key);
@@ -856,7 +888,7 @@ function App() {
     rebuildCategoryColumns();
     setCatsVersion((v) => v + 1);
     await saveCategoryOverride(cat, { created_at: Date.now() });
-    showToast("Catégorie ajoutée");
+    showToast("✨ Catégorie ajoutée");
   };
 
   /* -------- writes -------- */
@@ -885,7 +917,7 @@ function App() {
     if (!text) return;
     setQuickText("");
     const ok = await addTaskWithCategory(text, null);
-    if (ok) showToast("Tâche ajoutée");
+    if (ok) showToast("✨ Tâche ajoutée");
   };
   const updateTask = async (id, patch) => {
     const full = { ...patch, updated_at: Date.now() };
@@ -994,7 +1026,7 @@ function App() {
     if (routineCheckMin > 0) {
       addRawEntry(r.category, r.sub, routineCheckMin, { date: routineCheckDate, subject: r.text, comment: "Routine", toast: `✓ ${r.text} · +${fmt(routineCheckMin)}${isToday?"":` (${frDate(doneAt)})`}` });
     } else {
-      showToast(`✓ ${r.text}`);
+      showToast(`🎉 ${r.text}`);
     }
     updateRoutine(r.id, { last_done_at: doneAt });
     setRoutineCheck(null);
@@ -1206,7 +1238,7 @@ function App() {
         }
         if (data.settings) await sb.from("app_settings").upsert({ id: 1, weekly_hours: data.settings.weeklyHours });
         await loadAll();
-        showToast("Sauvegarde restaurée");
+        showToast("✅ Sauvegarde restaurée");
       } catch (err) { alert("Fichier invalide : " + err.message); }
     };
     reader.readAsText(file);
@@ -1328,22 +1360,22 @@ function App() {
           <button onClick={() => setSyncError(false)} style={{background:"none",border:"none",color:"#A33327",cursor:"pointer"}}>✕</button>
         </div>
       )}
-      <div className="app-header" style={{padding:"16px 20px"}}>
+      <div className="app-header" style={{padding:"10px 18px"}}>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <span style={{width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.16)",boxShadow:"inset 0 0 0 1px rgba(255,255,255,0.3)",
+          <span style={{width:38,height:38,borderRadius:12,background:C.accent,boxShadow:"inset 0 0 0 1px rgba(1,89,89,0.1)",
             display:"flex",alignItems:"center",justifyContent:"center",fontSize:19,flexShrink:0}}>⏱️</span>
           <div>
-            <div className="disp" style={{fontSize:20,fontWeight:700,color:"#FFFFFF"}}>Suivi de charge & tâches</div>
+            <div className="disp" style={{fontSize:19,fontWeight:700,color:C.abysse}}>Suivi de charge & tâches</div>
           </div>
         </div>
-        <div className="app-header-tabs" style={{display:"flex",gap:8}}>
+        <div className="app-header-tabs" style={{display:"flex",gap:4,background:C.brandSoft,borderRadius:999,padding:4}}>
           <TabBtn active={tab==="saisie"} onClick={()=>setTab("saisie")}>Saisie</TabBtn>
           <TabBtn active={tab==="dashboard"} onClick={()=>setTab("dashboard")}>Tableau de bord</TabBtn>
           <TabBtn active={tab==="taches"} onClick={()=>setTab("taches")}>Tâches{untriagedCount>0?` (${untriagedCount})`:""}</TabBtn>
           <TabBtn active={tab==="routines"} onClick={()=>setTab("routines")}>🔁 Routines{routinesDueCount>0?` (${routinesDueCount})`:""}</TabBtn>
         </div>
         <div className="app-header-gear">
-          <button onClick={()=>setShowSettings(s=>!s)} style={{padding:8,borderRadius:12,border:"1px solid rgba(255,255,255,0.32)",background:"rgba(255,255,255,0.14)",color:"#fff",cursor:"pointer",fontSize:15}}>⚙️</button>
+          <button onClick={()=>setShowSettings(s=>!s)} style={{padding:8,borderRadius:999,border:`1px solid ${C.border}`,background:C.panel,color:C.abysse,cursor:"pointer",fontSize:15}}>⚙️</button>
         </div>
       </div>
 
@@ -1993,8 +2025,8 @@ function App() {
       )}
 
       {timeLogTask && (
-        <div style={{position:"fixed",inset:0,background:"rgba(22,48,46,.45)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,zIndex:50}}>
-          <div style={{background:C.panel,borderRadius:18,width:"min(420px,94vw)",overflow:"hidden"}}>
+        <div style={{position:"fixed",inset:0,background:"rgba(1,50,50,.35)",backdropFilter:"blur(6px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,zIndex:50}}>
+          <div className="anim-rise" style={{background:C.panel,borderRadius:24,width:"min(420px,94vw)",overflow:"hidden"}}>
             <div style={{background:C.abysse,color:"#fff",padding:"14px 18px",fontWeight:700}}>Terminer la tâche</div>
             <div style={{padding:18}}>
               <div style={{fontSize:14,color:C.text,marginBottom:14}}>{timeLogTask.text}</div>
@@ -2024,8 +2056,8 @@ function App() {
       )}
 
       {routineCheck && (() => { const rc = catByKey(routineCheck.category); return (
-        <div style={{position:"fixed",inset:0,background:"rgba(22,48,46,.45)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,zIndex:50}} onClick={()=>setRoutineCheck(null)}>
-          <div style={{background:C.panel,borderRadius:18,width:"min(420px,94vw)",overflow:"hidden"}} onClick={(e)=>e.stopPropagation()}>
+        <div style={{position:"fixed",inset:0,background:"rgba(1,50,50,.35)",backdropFilter:"blur(6px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,zIndex:50}} onClick={()=>setRoutineCheck(null)}>
+          <div className="anim-rise" style={{background:C.panel,borderRadius:24,width:"min(420px,94vw)",overflow:"hidden"}} onClick={(e)=>e.stopPropagation()}>
             <div style={{background:C.abysse,color:"#fff",padding:"14px 18px",fontWeight:700}}>✓ {routineCheck.text}</div>
             <div style={{padding:18}}>
               <div style={{fontSize:12,color:C.muted,marginBottom:6}}>À quelle date ?</div>
@@ -2056,8 +2088,8 @@ function App() {
       )}
 
       {drillCat && drillBreakdown && (
-        <div style={{position:"fixed",inset:0,background:"rgba(22,48,46,.45)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,zIndex:50}} onClick={()=>setDrillCat(null)}>
-          <div style={{background:C.panel,borderRadius:18,width:"min(640px,94vw)",maxHeight:"86vh",display:"flex",flexDirection:"column"}} onClick={(e)=>e.stopPropagation()}>
+        <div style={{position:"fixed",inset:0,background:"rgba(1,50,50,.35)",backdropFilter:"blur(6px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,zIndex:50}} onClick={()=>setDrillCat(null)}>
+          <div className="anim-rise" style={{background:C.panel,borderRadius:24,width:"min(640px,94vw)",maxHeight:"86vh",display:"flex",flexDirection:"column"}} onClick={(e)=>e.stopPropagation()}>
             <div style={{background:C.abysse,color:"#fff",padding:"14px 18px",fontWeight:700,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <span>{catByKey(drillCat).label} — détail par sous-catégorie</span>
               <button onClick={()=>setDrillCat(null)} style={{background:"none",border:"none",color:"#fff",cursor:"pointer",fontSize:16}}>✕</button>
@@ -2089,8 +2121,8 @@ function App() {
       )}
 
       {toast && (
-        <div style={{position:"fixed",bottom:24,left:"50%",transform:"translateX(-50%)",background:C.panel2,border:`1px solid ${C.border2}`,borderRadius:12,padding:"10px 16px",fontSize:13,color:C.text,boxShadow:"0 1px 3px rgba(1,89,89,0.18)"}}>
-          ✓ {toast}
+        <div className="anim-toast" style={{position:"fixed",bottom:28,left:"50%",background:C.abysse,borderRadius:999,padding:"12px 22px",fontSize:13,fontWeight:600,color:"#fff",boxShadow:C.shadowLg,zIndex:60}}>
+          {toast}
         </div>
       )}
     </div>
@@ -2099,9 +2131,9 @@ function App() {
 
 /* ======================= SUBCOMPONENTS ======================= */
 function TabBtn({active,onClick,children}) {
-  return <button onClick={onClick} style={{padding:"8px 16px",borderRadius:999,fontSize:13,fontWeight:600,transition:"all .15s ease",
-    background:active?"#FFFFFF":"rgba(255,255,255,0.14)", border:`1px solid ${active?"#FFFFFF":"rgba(255,255,255,0.3)"}`,
-    color:active?C.abysse:"#FFFFFF", cursor:"pointer"}}>{children}</button>;
+  return <button onClick={onClick} style={{padding:"8px 16px",borderRadius:999,fontSize:13,fontWeight:600,
+    background:active?C.abysse:"transparent", border:"none",
+    color:active?"#FFFFFF":C.abysse, cursor:"pointer", boxShadow:active?C.shadow:"none"}}>{children}</button>;
 }
 function CategoriesSettings({cats,onUpdateCategory,onAddSub,onRenameSub,onAddCategory}) {
   const [newLabel,setNewLabel] = useState("");
@@ -2887,8 +2919,8 @@ function RoutineEditorModal({routine,onSave,onCancel}) {
     && (!needsWeekday || weekday != null)
     && (!needsMonthday || !!anchor);
   return (
-    <div style={{position:"fixed",inset:0,background:"rgba(22,48,46,.45)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,zIndex:50}} onClick={onCancel}>
-      <div style={{background:C.panel,borderRadius:18,width:"min(460px,94vw)",maxHeight:"90vh",overflowY:"auto"}} onClick={(e)=>e.stopPropagation()}>
+    <div style={{position:"fixed",inset:0,background:"rgba(1,50,50,.35)",backdropFilter:"blur(6px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,zIndex:50}} onClick={onCancel}>
+      <div className="anim-rise" style={{background:C.panel,borderRadius:24,width:"min(460px,94vw)",maxHeight:"90vh",overflowY:"auto"}} onClick={(e)=>e.stopPropagation()}>
         <div style={{background:C.abysse,color:"#fff",padding:"14px 18px",fontWeight:700}}>{isEdit?"Modifier la routine":"🔁 Nouvelle routine"}</div>
         <div style={{padding:18,display:"flex",flexDirection:"column",gap:14}}>
           <div>
