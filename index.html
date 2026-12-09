@@ -808,6 +808,7 @@ function App() {
   const [catsVersion, setCatsVersion] = useState(0);
   const [ficheChecks, setFicheChecks] = useState({});
   const [fichePeriode, setFichePeriode] = useState("annee");
+  const [ficheMappingRows, setFicheMappingRows] = useState([]);
 
   const [selCat, setSelCat] = useState(null);
   const [entryDate, setEntryDate] = useState(() => toISO(new Date()));
@@ -850,7 +851,7 @@ function App() {
   const loadAll = useCallback(async () => {
     setLoaded(false);
     try {
-      const [e, s, d, p, tk, rt, tn, cg, fp] = await Promise.all([
+      const [e, s, d, p, tk, rt, tn, cg, fp, fm] = await Promise.all([
         sb.from("entries").select("*").order("date", { ascending: false }),
         sb.from("app_settings").select("*").eq("id", 1).maybeSingle(),
         sb.from("day_logs").select("*"),
@@ -860,6 +861,7 @@ function App() {
         sb.from("task_notes").select("*"),
         sb.from("categories").select("*"),
         sb.from("fiche_poste_checks").select("*"),
+        sb.from("fiche_poste_mappings").select("*"),
       ]);
       mergeCategoryOverrides(cg.data);
       setCatsVersion((v) => v + 1);
@@ -867,6 +869,7 @@ function App() {
       const fcMap = {};
       (fp.data || []).forEach((row) => { fcMap[row.item_key] = { checked: row.checked, note: row.note || "" }; });
       setFicheChecks(fcMap);
+      setFicheMappingRows(fm.data || []);
       setSettings(s.data ? { weeklyHours: Number(s.data.weekly_hours), dayStart: s.data.day_start_time || "08:30", dayEnd: s.data.day_end_time || "17:00", lunchStart: s.data.lunch_start_time || "12:30", lunchEnd: s.data.lunch_end_time || "14:00" } : { weeklyHours: 35, dayStart: "08:30", dayEnd: "17:00", lunchStart: "12:30", lunchEnd: "14:00" });
       const dl = {};
       (d.data || []).forEach((row) => { dl[row.date] = row; });
@@ -899,6 +902,28 @@ function App() {
     const cur = ficheChecks[key] || {};
     setFicheChecks((prev) => ({ ...prev, [key]: { checked: cur.checked || false, note } }));
     const { error } = await sb.from("fiche_poste_checks").upsert({ item_key: key, checked: cur.checked || false, note: note || null, updated_at: Date.now() });
+    if (error) { console.error(error); setSyncError(true); }
+  };
+  // Table de correspondance éditable entre une section de la fiche de poste et
+  // les catégories/sous-catégories de saisie : une même saisie peut servir de
+  // preuve pour plusieurs sections (ex. "Publication hebdomadaire" compte à la
+  // fois pour "Gestion des tarifs" et "Communication auprès du réseau").
+  const addFicheMapping = async (section, cat, sub) => {
+    const dejaCustom = ficheMappingRows.some((r) => r.section_key === section.key);
+    const aInserer = [];
+    if (!dejaCustom) {
+      section.map.forEach((m) => aInserer.push({ id: uid(), section_key: section.key, cat: m.cat, sub: m.sub || null, created_at: Date.now() }));
+    }
+    if (!aInserer.some((r) => r.cat === cat && (r.sub || null) === (sub || null))) {
+      aInserer.push({ id: uid(), section_key: section.key, cat, sub: sub || null, created_at: Date.now() });
+    }
+    setFicheMappingRows((prev) => [...prev, ...aInserer]);
+    const { error } = await sb.from("fiche_poste_mappings").insert(aInserer);
+    if (error) { console.error(error); setSyncError(true); }
+  };
+  const removeFicheMapping = async (id) => {
+    setFicheMappingRows((prev) => prev.filter((r) => r.id !== id));
+    const { error } = await sb.from("fiche_poste_mappings").delete().eq("id", id);
     if (error) { console.error(error); setSyncError(true); }
   };
 
@@ -2094,6 +2119,11 @@ function App() {
               return { minutes: matched.reduce((s,e)=>s+e.minutes,0), count: matched.length,
                 recent: [...matched].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3) };
             };
+            const mappingsBySection = {};
+            ficheMappingRows.forEach((r) => { (mappingsBySection[r.section_key] = mappingsBySection[r.section_key] || []).push(r); });
+            const linksFor = (section) => mappingsBySection[section.key] && mappingsBySection[section.key].length
+              ? mappingsBySection[section.key]
+              : section.map.map((m) => ({ cat: m.cat, sub: m.sub || null }));
             const dataStat = statFor(FICHE_POSTE.dataCats.map((cat)=>({cat})));
             const processStat = statFor(FICHE_POSTE.processCats.map((cat)=>({cat})));
             const totalSplit = (dataStat?.minutes||0) + (processStat?.minutes||0);
@@ -2140,7 +2170,8 @@ function App() {
                     {mission.intro && <div style={{fontSize:12,color:C.muted,marginBottom:12,fontStyle:"italic"}}>{mission.intro}</div>}
                     <div style={{display:"flex",flexDirection:"column",gap:10}}>
                       {mission.sections.map((section) => {
-                        const stat = statFor(section.map);
+                        const links = linksFor(section);
+                        const stat = statFor(links);
                         const check = ficheChecks[section.key] || {};
                         return (
                           <Panel key={section.key} title={section.titre}>
@@ -2174,6 +2205,8 @@ function App() {
                             <input placeholder="Note pour l'entretien (optionnel)…" defaultValue={check.note||""}
                               onBlur={(ev)=>saveFicheNote(section.key, ev.target.value)}
                               style={{marginTop:10,width:"100%",fontSize:12,background:C.panel2,border:`1px solid ${C.border2}`,borderRadius:10,padding:"6px 10px",color:C.text}} />
+                            <FicheMappingEditor section={section} links={links}
+                              onAdd={(cat,sub)=>addFicheMapping(section,cat,sub)} onRemove={removeFicheMapping} />
                           </Panel>
                         );
                       })}
@@ -2392,6 +2425,39 @@ function Panel({title,children}) {
     <div style={{fontSize:12,fontWeight:600,color:C.muted,marginBottom:10,letterSpacing:0.3,textTransform:"uppercase"}}>{title}</div>
     {children}
   </div>;
+}
+function FicheMappingEditor({section,links,onAdd,onRemove}) {
+  const [cat,setCat] = useState(links[0]?.cat || CATS[0].key);
+  const [sub,setSub] = useState("");
+  const catObj = catByKey(cat);
+  return (
+    <div style={{marginTop:10,paddingTop:10,borderTop:`1px solid ${C.border}`}}>
+      <div style={{fontSize:11,fontWeight:600,color:C.muted,marginBottom:6,textTransform:"uppercase",letterSpacing:0.3}}>Catégories liées à cette section</div>
+      <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:8}}>
+        {links.map((l,i) => (
+          <span key={l.id||i} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:11,background:C.brandSoft,color:C.abysse,borderRadius:999,padding:"4px 10px"}}>
+            {catByKey(l.cat)?.label || l.cat}{l.sub ? ` · ${l.sub}` : " (toute la catégorie)"}
+            {l.id && (
+              <button onClick={()=>onRemove(l.id)} title="Retirer ce lien" style={{background:"none",border:"none",cursor:"pointer",color:C.abysse,padding:0,fontSize:12,lineHeight:1}}>✕</button>
+            )}
+          </span>
+        ))}
+        {links.length===0 && <span style={{fontSize:11,color:C.faint,fontStyle:"italic"}}>Aucune catégorie liée pour l'instant.</span>}
+      </div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+        <select value={cat} onChange={(e)=>{setCat(e.target.value);setSub("");}}
+          style={{fontSize:12,padding:"5px 8px",borderRadius:10,border:`1px solid ${C.border2}`,color:C.text,background:C.panel}}>
+          {CATS.map((c)=><option key={c.key} value={c.key}>{c.label}</option>)}
+        </select>
+        <select value={sub} onChange={(e)=>setSub(e.target.value)}
+          style={{fontSize:12,padding:"5px 8px",borderRadius:10,border:`1px solid ${C.border2}`,color:C.text,background:C.panel}}>
+          <option value="">Toute la catégorie</option>
+          {catObj?.subs.map((s)=><option key={s} value={s}>{s}</option>)}
+        </select>
+        <button onClick={()=>onAdd(cat,sub)} style={{fontSize:12,fontWeight:600,color:"#fff",background:C.abysse,border:"none",borderRadius:999,padding:"5px 14px",cursor:"pointer"}}>+ Lier</button>
+      </div>
+    </div>
+  );
 }
 function Kpi({label,value,sub,color,delta}) {
   return <div style={{background:C.panel,border:`1px solid ${C.border}`,borderRadius:16,padding:"12px 14px"}}>
