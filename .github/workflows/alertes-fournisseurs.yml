@@ -2,8 +2,8 @@ name: Alerte mail — Suivi fournisseurs
 
 on:
   schedule:
-    # 6h UTC ≈ 7h/8h en France selon l'heure d'été. Ajuster si besoin.
-    - cron: '0 6 * * *'
+    # 6h UTC ≈ 7h/8h en France selon l'heure d'été. Du lundi au vendredi uniquement.
+    - cron: '0 6 * * 1-5'
   workflow_dispatch:
     inputs:
       dest_email:
