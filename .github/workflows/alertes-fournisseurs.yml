@@ -2,8 +2,10 @@ name: Alerte mail — Suivi fournisseurs
 
 on:
   schedule:
-    # 6h UTC ≈ 7h/8h en France selon l'heure d'été. Du lundi au vendredi uniquement.
-    - cron: '0 6 * * 1-5'
+    # 3h UTC ≈ 4h/5h en France selon l'heure d'été. Du lundi au vendredi uniquement.
+    # Avancé car les exécutions planifiées GitHub Actions peuvent être retardées
+    # de plusieurs heures ; partir plus tôt laisse de la marge pour arriver le matin.
+    - cron: '0 3 * * 1-5'
   workflow_dispatch:
     inputs:
       dest_email:
