@@ -964,6 +964,7 @@ function vueActions(){
     etat:             {libelle:'État',        defaut:'asc',  valeur:t => t.etat || ''},
     maj_sap:          {libelle:'MAJ SAP',     defaut:'desc', valeur:t => t.maj_sap},
     diffusion:        {libelle:'Diffusion',   defaut:'asc',  valeur:t => t.diffusion || ''},
+    commentaire:      {libelle:'Commentaire', defaut:'asc',  valeur:t => t.commentaire || ''},
   };
   function trierTarifs(liste){
     const {valeur} = COLONNES_TARIF[UI.triTarifCol] || COLONNES_TARIF.date_application;
@@ -992,7 +993,7 @@ function vueActions(){
       return `<th data-col="${col}" style="cursor:pointer;user-select:none;white-space:nowrap">${COLONNES_TARIF[col].libelle}${fleche}</th>`;
     };
     $('#liste-etat').innerHTML = sel.length
-      ? `<table><thead><tr>${['date_application','fournisseur','etat','maj_sap','diffusion'].map(entete).join('')}
+      ? `<table><thead><tr>${['date_application','fournisseur','etat','maj_sap','diffusion','commentaire'].map(entete).join('')}
            </tr></thead><tbody>
          ${sel.map(t => `<tr style="cursor:pointer" data-id="${noms[t.fournisseur_id].id}">
             <td>${fr(t.date_application)}</td>
@@ -1000,6 +1001,7 @@ function vueActions(){
             <td>${etiqEtat(t.etat)}</td>
             <td>${t.maj_sap ? fr(t.maj_sap) : '-'}</td>
             <td>${esc(t.diffusion || 'non diffusé')}</td>
+            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.commentaire||'')}">${esc(t.commentaire||'-')}</td>
           </tr>`).join('')}</tbody></table>`
       : `<div class="vide">Aucun tarif ne correspond à ces critères.</div>`;
     document.querySelectorAll('#liste-etat tr[data-id]').forEach(el =>
