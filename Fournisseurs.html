@@ -444,7 +444,8 @@ let ficheOuverte = null;
 
 // Choix d'affichage conservés d'une vue à l'autre pendant la session.
 const UI = { rech:'', type:'', statut:'', etat:'_attente', alerte:null, periode:'12mois', debut:null, fin:null,
-  rechTarif:'', triTarifCol:'date_application', triTarifSens:'desc' };
+  rechTarif:'', triTarifCol:'date_application', triTarifSens:'desc',
+  champDateTarif:'', dateTarifDebut:'', dateTarifFin:'' };
 
 // Supabase plafonne une lecture à 1000 lignes. On pagine pour tout récupérer.
 async function tout(table, tri, croissant = true){
@@ -923,6 +924,15 @@ function vueActions(){
   const ouvertes = D.journal.filter(j => j.statut === 'À faire')
     .sort((a,b) => (a.echeance||'9999').localeCompare(b.echeance||'9999'));
   const noms = Object.fromEntries(D.fournisseurs.map(f => [f.id, f]));
+  // Dates sur lesquelles on peut filtrer la table « Tarifs par état », en plus du tri.
+  const CHAMPS_DATE_TARIF = [
+    {k:'date_application', l:"Date d'application"},
+    {k:'date_reception',   l:'Date de réception'},
+    {k:'envoi_resp',       l:'Envoi responsable'},
+    {k:'retour_resp',      l:'Retour responsable'},
+    {k:'maj_sap',          l:'MAJ SAP'},
+    {k:'date_diffusion',   l:'Date de diffusion'},
+  ];
   $('#vue-actions').innerHTML = `
     <div class="bloc-titre">
       <h2>Tarifs par état</h2>
@@ -935,6 +945,12 @@ function vueActions(){
         ${ETATS.map(e => `<option value="${esc(e)}" ${UI.etat===e?'selected':''}>${esc(e)}</option>`).join('')}
         <option value="_vide" ${UI.etat==='_vide'?'selected':''}>État non renseigné</option>
       </select>
+      <select id="f-champ-date-tarif" style="padding:8px 10px;border:1px solid var(--trait);border-radius:3px">
+        <option value="">Filtrer par date…</option>
+        ${CHAMPS_DATE_TARIF.map(c => `<option value="${c.k}" ${UI.champDateTarif===c.k?'selected':''}>${esc(c.l)}</option>`).join('')}
+      </select>
+      <input type="date" id="f-date-tarif-debut" value="${esc(UI.dateTarifDebut)}" style="max-width:155px" title="Du">
+      <input type="date" id="f-date-tarif-fin" value="${esc(UI.dateTarifFin)}" style="max-width:155px" title="Au">
     </div>
     <div id="liste-etat"></div>
 
@@ -980,12 +996,25 @@ function vueActions(){
   function dessinerEtat(){
     const choix = UI.etat;
     const q = UI.rechTarif.toLowerCase().trim();
+    const champDate = UI.champDateTarif;
+    const debut = UI.dateTarifDebut ? jour(UI.dateTarifDebut) : null;
+    const fin = UI.dateTarifFin ? jour(UI.dateTarifFin) : null;
+    // Filtre par plage de dates, sur le champ choisi (application, envoi, retour, MAJ SAP, diffusion...).
+    const dansLaPeriode = t => {
+      if(!champDate || (!debut && !fin)) return true;
+      const v = jour(t[champDate]);
+      if(!v) return false;
+      if(debut && v < debut) return false;
+      if(fin && v > fin) return false;
+      return true;
+    };
     const sel = trierTarifs(D.tarifs.filter(t =>
         (choix === '_attente' ? ETATS_ATTENTE.includes(t.etat)
        : choix === '_vide'    ? !t.etat
        : t.etat === choix)
       && noms[t.fournisseur_id]
-      && (!q || noms[t.fournisseur_id].raison_sociale.toLowerCase().includes(q))));
+      && (!q || noms[t.fournisseur_id].raison_sociale.toLowerCase().includes(q))
+      && dansLaPeriode(t)));
     $('#compte-etat').textContent = sel.length + (sel.length > 1 ? ' tarifs' : ' tarif');
     const entete = col => {
       const actif = UI.triTarifCol === col;
@@ -1016,6 +1045,9 @@ function vueActions(){
   }
   $('#f-etat').addEventListener('change', () => { UI.etat = $('#f-etat').value; dessinerEtat(); });
   $('#f-rech-tarif').addEventListener('input', () => { UI.rechTarif = $('#f-rech-tarif').value; dessinerEtat(); });
+  $('#f-champ-date-tarif').addEventListener('change', () => { UI.champDateTarif = $('#f-champ-date-tarif').value; dessinerEtat(); });
+  $('#f-date-tarif-debut').addEventListener('change', () => { UI.dateTarifDebut = $('#f-date-tarif-debut').value; dessinerEtat(); });
+  $('#f-date-tarif-fin').addEventListener('change', () => { UI.dateTarifFin = $('#f-date-tarif-fin').value; dessinerEtat(); });
   dessinerEtat();
 
   $('#btn-note').addEventListener('click', () => formulaire({
