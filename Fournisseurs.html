@@ -2018,7 +2018,9 @@ function vueBord(){
 // Le circuit de traitement, dans l'ordre. Un état ne recule jamais tout seul.
 const ORDRE_ETAT = ['A FAIRE', 'EN ATT MARION', 'A SAISIR', 'SAISI'];
 // États décidés à la main, qui expriment un choix et non une étape.
-const ETAT_FIGE = ['PAS DE MODIF', 'NE PAS SAISIR', 'NON TRAITE', 'ATT FRS TARIFS', 'ATT BAN'];
+// ATT FRS TARIFS et ATT BAN sont des attentes de tiers, pas un choix définitif :
+// l'arrivée d'une date (envoi, retour, SAP) doit en sortir automatiquement.
+const ETAT_FIGE = ['PAS DE MODIF', 'NE PAS SAISIR', 'NON TRAITE'];
 
 function etatAutomatique(data, etatPrecedent){
   if(ETAT_FIGE.includes(data.etat)) return null;            // choix assumé, on n'y touche pas
